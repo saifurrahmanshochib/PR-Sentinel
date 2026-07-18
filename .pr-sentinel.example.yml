@@ -1,0 +1,31 @@
+# Example PR Sentinel configuration. Copy to `.pr-sentinel.yml` at your repo
+# root. Every key is optional; omitted keys fall back to the defaults shown.
+
+thresholds:
+  max_complexity: 10      # cyclomatic complexity above which a function is flagged
+  max_pr_lines: 400       # total +/- lines before a PR is "large"
+  max_files: 40           # files touched before a PR is "wide"
+  secret_entropy: 4.0     # bits/char floor for the entropy secret heuristic
+
+weights:                  # points each finding contributes to the 0-100 score
+  complexity: 4
+  untested: 6
+  secrets: 50
+  churn: 3
+  debug_leftovers: 2
+
+checks:                   # toggle individual analyzers
+  complexity: true
+  coverage: true
+  secrets: true
+  churn: true
+  debug_leftovers: true
+
+ignore:
+  paths:
+    - "**/migrations/**"
+    - "**/tests/fixtures/**"
+
+risk_bands:               # score <= low_max => 🟢, <= medium_max => 🟡, else 🔴
+  low_max: 20
+  medium_max: 60

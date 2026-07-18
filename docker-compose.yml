@@ -1,0 +1,18 @@
+# M2 — local run of the webhook server.
+services:
+  pr-sentinel:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # GitHub App credentials (see docs/self-hosting.md).
+      GITHUB_APP_ID: "${GITHUB_APP_ID}"
+      GITHUB_WEBHOOK_SECRET: "${GITHUB_WEBHOOK_SECRET}"
+      GITHUB_PRIVATE_KEY_PATH: "/run/secrets/github_private_key"
+    secrets:
+      - github_private_key
+    restart: unless-stopped
+
+secrets:
+  github_private_key:
+    file: ./github-app.private-key.pem
