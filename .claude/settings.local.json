@@ -21,7 +21,9 @@
       "Bash(echo \"flyctl: $\\(command -v flyctl fly 2>/dev/null || echo MISSING\\)\")",
       "Bash(command -v make)",
       "Bash(make help *)",
-      "Bash(docker build *)"
+      "Bash(docker build *)",
+      "Bash(.venv/bin/pytest -q tests/test_handlers.py tests/test_config_m3.py)",
+      "Bash(.venv/bin/pytest -q tests/test_rollout.py)"
     ],
     "additionalDirectories": [
       "/tmp"

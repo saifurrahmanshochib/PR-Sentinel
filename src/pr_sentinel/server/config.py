@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class ServerSettings(BaseSettings):
@@ -25,6 +26,25 @@ class ServerSettings(BaseSettings):
     api_url: str = "https://api.github.com"
     # Optional SQLite file for historical PR-quality metrics (GITHUB_METRICS_DB).
     metrics_db: Path | None = None
+
+    # --- org rollout controls ---------------------------------------------
+    # Allowlist of repo full-names (globs, comma-separated in env). Empty = all.
+    # NoDecode: keep the raw env string so the validator can split on commas
+    # (pydantic-settings would otherwise try to JSON-decode a list field).
+    enabled_repos: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    skip_archived: bool = True
+    skip_forks: bool = False
+    # Repo (in the same owner) holding the org-wide default .pr-sentinel.yml.
+    org_defaults_repo: str = ".github"
+    # Optional server-level default config file (lowest config layer).
+    org_default_config: Path | None = None
+
+    @field_validator("enabled_repos", mode="before")
+    @classmethod
+    def _split_csv(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
 
     @model_validator(mode="after")
     def _require_key_source(self) -> ServerSettings:

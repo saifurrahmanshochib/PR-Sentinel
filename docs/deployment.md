@@ -15,7 +15,14 @@ credentials from [self-hosting.md](self-hosting.md).
 | `GITHUB_PRIVATE_KEY_PATH` | ✅* | Path to the `.pem` (alternative to the above) |
 | `GITHUB_METRICS_DB` | — | SQLite path for historical metrics (needs a persistent volume) |
 | `GITHUB_API_URL` | — | GitHub Enterprise Server API base |
+| `GITHUB_ENABLED_REPOS` | — | Rollout allowlist of `owner/repo` globs (comma-separated) |
+| `GITHUB_SKIP_ARCHIVED` | — | Skip archived repos (default `true`) |
+| `GITHUB_SKIP_FORKS` | — | Skip forks (default `false`) |
+| `GITHUB_ORG_DEFAULTS_REPO` | — | Repo holding the org-wide default config (default `.github`) |
 | `PORT` | — | Injected by most platforms; the server honors it |
+
+For gradual org rollout and org-wide defaults, see
+[org-rollout.md](org-rollout.md).
 
 \* Provide exactly one of `GITHUB_PRIVATE_KEY` / `GITHUB_PRIVATE_KEY_PATH`.
 

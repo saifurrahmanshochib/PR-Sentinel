@@ -11,6 +11,18 @@ from pydantic import BaseModel, Field, field_validator
 from pr_sentinel.models import Severity
 
 
+def _deep_merge(base: dict[str, object], overlay: dict[str, object]) -> dict[str, object]:
+    """Recursively merge ``overlay`` into ``base`` (overlay wins); returns a new dict."""
+    result = dict(base)
+    for key, value in overlay.items():
+        existing = result.get(key)
+        if isinstance(existing, dict) and isinstance(value, dict):
+            result[key] = _deep_merge(existing, value)
+        else:
+            result[key] = value
+    return result
+
+
 class Thresholds(BaseModel):
     max_complexity: int = 10
     max_pr_lines: int = 400
@@ -100,6 +112,20 @@ class Config(BaseModel):
             if override.matches(path):
                 data.update(override.weights)
         return Weights.model_validate(data)
+
+    @classmethod
+    def from_layers(cls, layers: list[dict[str, object] | None]) -> Config:
+        """Build a Config by deep-merging config dicts, later layers winning.
+
+        Used for org rollout: built-in defaults < org-wide default < repo config.
+        Nested mappings merge recursively; scalars and lists are replaced by the
+        later layer (a repo restates a list to change it, rather than appending).
+        """
+        merged: dict[str, object] = {}
+        for layer in layers:
+            if layer:
+                merged = _deep_merge(merged, layer)
+        return cls.model_validate(merged)
 
     @classmethod
     def load(cls, path: str | Path | None) -> Config:

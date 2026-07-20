@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
@@ -24,6 +24,7 @@ from pr_sentinel.models import AnalysisResult
 from pr_sentinel.report import render_markdown
 from pr_sentinel.server.config import ServerSettings
 from pr_sentinel.server.github import GitHubClient
+from pr_sentinel.server.rollout import evaluate_rollout
 
 logger = logging.getLogger("pr_sentinel.server")
 
@@ -46,6 +47,11 @@ async def handle_pull_request(payload: dict[str, Any], settings: ServerSettings)
         return False
 
     repo = payload["repository"]
+    decision = evaluate_rollout(repo, settings)
+    if not decision.review:
+        logger.info("skipping %s: %s", repo.get("full_name"), decision.reason)
+        return False
+
     owner = repo["owner"]["login"]
     name = repo["name"]
     number = pr["number"]
@@ -56,7 +62,7 @@ async def handle_pull_request(payload: dict[str, Any], settings: ServerSettings)
         diff_text = await client.fetch_pr_diff(owner, name, number)
         files = parse_diff(diff_text)
 
-        config = await _load_config(client, owner, name, head_sha)
+        config = await _resolve_config(client, owner, name, head_sha, settings)
         contents = await _prefetch_contents(client, owner, name, head_sha, files, config)
 
         ctx = AnalysisContext(
@@ -94,15 +100,47 @@ def _record_metrics(
         logger.warning("failed to record metrics for %s#%s", repo, number, exc_info=True)
 
 
-async def _load_config(client: GitHubClient, owner: str, name: str, ref: str) -> Config:
-    raw = await client.fetch_file_content(owner, name, _CONFIG_PATH, ref)
-    if not raw:
-        return Config()
+async def _resolve_config(
+    client: GitHubClient, owner: str, name: str, head_sha: str, settings: ServerSettings
+) -> Config:
+    """Layer config: server default < org-wide default < repo config."""
+    server_layer = _load_local_config(settings.org_default_config)
+
+    # Org-wide default lives in `<owner>/<org_defaults_repo>` (default branch).
+    org_layer = None
+    if settings.org_defaults_repo and settings.org_defaults_repo != name:
+        org_layer = _parse_yaml(
+            await client.fetch_file_content(owner, settings.org_defaults_repo, _CONFIG_PATH),
+            f"{owner}/{settings.org_defaults_repo}",
+        )
+
+    repo_layer = _parse_yaml(
+        await client.fetch_file_content(owner, name, _CONFIG_PATH, head_sha),
+        f"{owner}/{name}",
+    )
+
     try:
-        return Config.model_validate(yaml.safe_load(raw) or {})
+        return Config.from_layers([server_layer, org_layer, repo_layer])
     except Exception:
-        logger.warning("invalid %s in %s/%s; using defaults", _CONFIG_PATH, owner, name)
+        logger.warning("invalid merged config for %s/%s; using defaults", owner, name)
         return Config()
+
+
+def _load_local_config(path: Path | None) -> dict[str, Any] | None:
+    if path is None or not path.is_file():
+        return None
+    return _parse_yaml(path.read_text(encoding="utf-8"), str(path))
+
+
+def _parse_yaml(raw: str | None, source: str) -> dict[str, Any] | None:
+    if not raw:
+        return None
+    try:
+        data = yaml.safe_load(raw)
+        return data if isinstance(data, dict) else None
+    except yaml.YAMLError:
+        logger.warning("invalid %s in %s; ignoring that layer", _CONFIG_PATH, source)
+        return None
 
 
 async def _prefetch_contents(
