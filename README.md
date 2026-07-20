@@ -147,7 +147,9 @@ src/pr_sentinel/
   command, and an HTML report (`--format html`)
 - **M4 ✅** — deployable container (non-root, `$PORT`, healthcheck) + Render /
   Fly / Docker configs, Makefile workflows, CI image build, deploy + live-test docs
-- **M5** — private-repo org rollout, org-wide default config
+- **M5 ✅** — org rollout: layered config (built-in → `.github` org default →
+  repo), rollout gating (repo allowlist, skip archived/forks). See
+  [docs/org-rollout.md](docs/org-rollout.md)
 
 ## Development
 

@@ -78,11 +78,14 @@ class GitHubClient:
         resp.raise_for_status()
         return resp.text
 
-    async def fetch_file_content(self, owner: str, repo: str, path: str, ref: str) -> str | None:
-        """Return the decoded content of ``path`` at ``ref``, or None if absent."""
+    async def fetch_file_content(
+        self, owner: str, repo: str, path: str, ref: str | None = None
+    ) -> str | None:
+        """Return the decoded content of ``path`` at ``ref`` (or the default
+        branch when ``ref`` is None), or None if absent."""
         resp = await self._client.get(
             f"/repos/{owner}/{repo}/contents/{path}",
-            params={"ref": ref},
+            params={"ref": ref} if ref else None,
             headers=await self._auth_headers(),
         )
         if resp.status_code == 404:
