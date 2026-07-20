@@ -29,3 +29,23 @@ ignore:
 risk_bands:               # score <= low_max => 🟢, <= medium_max => 🟡, else 🔴
   low_max: 20
   medium_max: 60
+
+# Only report findings at or above this severity: info | warning | critical.
+min_severity: info
+
+# Honor inline "pr-sentinel: ignore" markers on a changed line.
+honor_suppressions: true
+
+# Extra secret regexes (matched on added lines), for org-specific token shapes.
+custom_secret_patterns:
+  - "INTERNAL-[0-9]{6}"
+
+# Per-path overrides: relax or tighten thresholds/weights for matching globs.
+# Later matching entries win, so order from general to specific.
+overrides:
+  - paths: ["legacy/**"]         # tolerate complexity in legacy code
+    thresholds:
+      max_complexity: 25
+  - paths: ["**/secrets_vault/**"]  # weight leaked secrets even more heavily here
+    weights:
+      secrets: 80

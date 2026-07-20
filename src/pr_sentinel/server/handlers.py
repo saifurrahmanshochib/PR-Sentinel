@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -18,6 +19,8 @@ from pr_sentinel.analysis.base import AnalysisContext
 from pr_sentinel.analysis.engine import run_analysis
 from pr_sentinel.config import Config
 from pr_sentinel.diffparse import DiffFile, parse_diff
+from pr_sentinel.metrics import MetricsStore
+from pr_sentinel.models import AnalysisResult
 from pr_sentinel.report import render_markdown
 from pr_sentinel.server.config import ServerSettings
 from pr_sentinel.server.github import GitHubClient
@@ -64,6 +67,8 @@ async def handle_pull_request(payload: dict[str, Any], settings: ServerSettings)
         result = run_analysis(ctx)
         await client.upsert_report_comment(owner, name, number, render_markdown(result))
 
+    _record_metrics(settings, f"{owner}/{name}", number, result)
+
     logger.info(
         "analyzed %s/%s#%s: %s risk (%s), %d findings",
         owner,
@@ -74,6 +79,19 @@ async def handle_pull_request(payload: dict[str, Any], settings: ServerSettings)
         len(result.findings),
     )
     return True
+
+
+def _record_metrics(
+    settings: ServerSettings, repo: str, number: int, result: AnalysisResult
+) -> None:
+    if settings.metrics_db is None:
+        return
+    try:
+        with MetricsStore(settings.metrics_db) as store:
+            store.record(repo, number, result, int(time.time()))
+    except Exception:
+        # Metrics must never break the review path.
+        logger.warning("failed to record metrics for %s#%s", repo, number, exc_info=True)
 
 
 async def _load_config(client: GitHubClient, owner: str, name: str, ref: str) -> Config:

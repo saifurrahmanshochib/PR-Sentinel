@@ -23,6 +23,8 @@ class ServerSettings(BaseSettings):
     private_key_path: Path | None = None
     # Overridable for GitHub Enterprise Server.
     api_url: str = "https://api.github.com"
+    # Optional SQLite file for historical PR-quality metrics (GITHUB_METRICS_DB).
+    metrics_db: Path | None = None
 
     @model_validator(mode="after")
     def _require_key_source(self) -> ServerSettings:

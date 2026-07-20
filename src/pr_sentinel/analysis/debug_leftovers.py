@@ -26,11 +26,11 @@ class DebugLeftoverScanner:
 
     def analyze(self, ctx: AnalysisContext) -> list[Finding]:
         findings: list[Finding] = []
-        weight = ctx.config.weights.debug_leftovers
 
         for file in ctx.relevant_files():
             if file.is_binary:
                 continue
+            weight = ctx.config.weights_for(file.path).debug_leftovers
             for line in file.added_lines:
                 stripped = line.content.strip()
                 for label, severity, pattern in _RULES:

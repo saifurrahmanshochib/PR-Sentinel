@@ -49,29 +49,49 @@ def shannon_entropy(value: str) -> float:
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
+def _compile_custom(patterns: list[str]) -> list[tuple[str, re.Pattern[str]]]:
+    """Compile user-supplied secret regexes, skipping any that don't compile."""
+    compiled: list[tuple[str, re.Pattern[str]]] = []
+    for raw in patterns:
+        try:
+            compiled.append(("custom secret pattern", re.compile(raw)))
+        except re.error:
+            continue
+    return compiled
+
+
 class SecretScanner:
     name = "secrets"
 
     def analyze(self, ctx: AnalysisContext) -> list[Finding]:
         findings: list[Finding] = []
-        weight = ctx.config.weights.secrets
-        entropy_floor = ctx.config.thresholds.secret_entropy
+        patterns = _PATTERNS + _compile_custom(ctx.config.custom_secret_patterns)
 
         for file in ctx.relevant_files():
             if file.is_binary:
                 continue
+            weight = ctx.config.weights_for(file.path).secrets
+            entropy_floor = ctx.config.thresholds_for(file.path).secret_entropy
             for line in file.added_lines:
                 findings.extend(
-                    self._scan_line(file.path, line.new_lineno, line.content, weight, entropy_floor)
+                    self._scan_line(
+                        file.path, line.new_lineno, line.content, weight, entropy_floor, patterns
+                    )
                 )
         return findings
 
     def _scan_line(
-        self, path: str, lineno: int | None, content: str, weight: int, entropy_floor: float
+        self,
+        path: str,
+        lineno: int | None,
+        content: str,
+        weight: int,
+        entropy_floor: float,
+        patterns: list[tuple[str, re.Pattern[str]]],
     ) -> list[Finding]:
         findings: list[Finding] = []
 
-        for label, pattern in _PATTERNS:
+        for label, pattern in patterns:
             if pattern.search(content):
                 findings.append(
                     Finding(

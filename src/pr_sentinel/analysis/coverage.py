@@ -41,7 +41,6 @@ class CoverageHeuristic:
         any_test_changed = any(_is_test_file(f.path) for f in files)
 
         findings: list[Finding] = []
-        weight = ctx.config.weights.untested
 
         for file in files:
             if not _is_source_file(file):
@@ -60,7 +59,7 @@ class CoverageHeuristic:
                         f"(no test_{stem}/{stem}_test touched)"
                     ),
                     file=file.path,
-                    weight=weight,
+                    weight=ctx.config.weights_for(file.path).untested,
                 )
             )
         return findings

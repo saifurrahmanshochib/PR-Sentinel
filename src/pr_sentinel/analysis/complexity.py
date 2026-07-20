@@ -23,14 +23,15 @@ class ComplexityAnalyzer:
 
     def analyze(self, ctx: AnalysisContext) -> list[Finding]:
         findings: list[Finding] = []
-        threshold = ctx.config.thresholds.max_complexity
-        weight = ctx.config.weights.complexity
 
         for file in ctx.relevant_files():
             if file.is_deleted or file.is_binary:
                 continue
             if PurePosixPath(file.path).suffix != ".py":
                 continue
+
+            threshold = ctx.config.thresholds_for(file.path).max_complexity
+            weight = ctx.config.weights_for(file.path).complexity
 
             source = ctx.read_new_file(file.path)
             if source is None:

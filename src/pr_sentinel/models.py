@@ -18,6 +18,19 @@ class Severity(IntEnum):
     def label(self) -> str:
         return {1: "info", 2: "warning", 3: "critical"}[self.value]
 
+    @classmethod
+    def from_label(cls, value: str | int | Severity) -> Severity:
+        """Parse a severity from an int or a label ("info"/"warning"/"critical")."""
+        if isinstance(value, Severity):
+            return value
+        if isinstance(value, int):
+            return cls(value)
+        labels = {"info": cls.INFO, "warn": cls.WARN, "warning": cls.WARN, "critical": cls.CRITICAL}
+        try:
+            return labels[value.strip().lower()]
+        except KeyError as exc:
+            raise ValueError(f"unknown severity: {value!r}") from exc
+
 
 class RiskLevel(StrEnum):
     """Bucketed risk band derived from the composite score."""

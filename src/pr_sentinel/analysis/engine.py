@@ -35,6 +35,8 @@ def run_analysis(
             continue
         findings.extend(analyzer.analyze(ctx))
 
+    findings = _apply_filters(findings, ctx)
+
     # Stable, useful ordering: most severe first, then by score contribution.
     findings.sort(key=lambda f: (f.severity, f.weight), reverse=True)
 
@@ -50,3 +52,18 @@ def run_analysis(
     }
 
     return AnalysisResult(findings=findings, risk_score=score, risk_level=level, stats=stats)
+
+
+def _apply_filters(findings: list[Finding], ctx: AnalysisContext) -> list[Finding]:
+    """Drop inline-suppressed and below-min-severity findings."""
+    min_severity = ctx.config.min_severity
+    suppressed = ctx.suppressed_lines() if ctx.config.honor_suppressions else set()
+
+    kept: list[Finding] = []
+    for finding in findings:
+        if finding.severity < min_severity:
+            continue
+        if finding.line is not None and (finding.file or "", finding.line) in suppressed:
+            continue
+        kept.append(finding)
+    return kept

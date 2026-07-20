@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from fnmatch import fnmatch
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from pr_sentinel.models import Severity
 
 
 class Thresholds(BaseModel):
@@ -44,12 +47,59 @@ class RiskBands(BaseModel):
     medium_max: int = 60
 
 
+class Override(BaseModel):
+    """Per-path overrides for thresholds and weights.
+
+    Any file whose path matches one of ``paths`` (glob) has the listed
+    ``thresholds`` / ``weights`` keys overlaid on the base config. Later matching
+    overrides win, so order from general to specific.
+    """
+
+    paths: list[str] = Field(default_factory=list)
+    thresholds: dict[str, float] = Field(default_factory=dict)
+    weights: dict[str, int] = Field(default_factory=dict)
+
+    def matches(self, path: str) -> bool:
+        return any(fnmatch(path, pattern) for pattern in self.paths)
+
+
 class Config(BaseModel):
     thresholds: Thresholds = Field(default_factory=Thresholds)
     weights: Weights = Field(default_factory=Weights)
     checks: Checks = Field(default_factory=Checks)
     ignore: IgnoreRules = Field(default_factory=IgnoreRules)
     risk_bands: RiskBands = Field(default_factory=RiskBands)
+    overrides: list[Override] = Field(default_factory=list)
+
+    # Only report findings at or above this severity ("info"|"warning"|"critical").
+    min_severity: Severity = Severity.INFO
+    # Honor inline "pr-sentinel: ignore" (and "noqa: pr-sentinel") line markers.
+    honor_suppressions: bool = True
+    # Extra user-supplied regexes for the secret scanner (matched on added lines).
+    custom_secret_patterns: list[str] = Field(default_factory=list)
+
+    @field_validator("min_severity", mode="before")
+    @classmethod
+    def _parse_min_severity(cls, value: object) -> Severity:
+        if isinstance(value, str | int):
+            return Severity.from_label(value)
+        return value  # type: ignore[return-value]
+
+    def thresholds_for(self, path: str) -> Thresholds:
+        """Effective thresholds for ``path`` after applying matching overrides."""
+        data = self.thresholds.model_dump()
+        for override in self.overrides:
+            if override.matches(path):
+                data.update(override.thresholds)
+        return Thresholds.model_validate(data)
+
+    def weights_for(self, path: str) -> Weights:
+        """Effective weights for ``path`` after applying matching overrides."""
+        data = self.weights.model_dump()
+        for override in self.overrides:
+            if override.matches(path):
+                data.update(override.weights)
+        return Weights.model_validate(data)
 
     @classmethod
     def load(cls, path: str | Path | None) -> Config:

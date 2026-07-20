@@ -63,6 +63,26 @@ async def test_opened_pr_posts_high_risk_comment(server_settings):
 
 
 @respx.mock
+async def test_metrics_recorded_when_configured(server_settings, tmp_path):
+    from pr_sentinel.metrics import MetricsStore
+
+    _mock_common()
+    respx.get(url__regex=r".*/issues/5/comments").mock(return_value=httpx.Response(200, json=[]))
+    respx.post(url__regex=r".*/issues/5/comments").mock(
+        return_value=httpx.Response(201, json={"id": 1})
+    )
+    db = tmp_path / "m.db"
+    settings = server_settings.model_copy(update={"metrics_db": db})
+
+    await handle_pull_request(_payload(), settings)
+
+    with MetricsStore(db) as store:
+        summary = store.summary("octo/demo")
+    assert summary.runs == 1
+    assert summary.level_counts == {"high": 1}
+
+
+@respx.mock
 async def test_draft_pr_is_skipped(server_settings):
     _mock_common()
     ran = await handle_pull_request(_payload(draft=True), server_settings)

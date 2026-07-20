@@ -45,3 +45,41 @@ def test_missing_diff_file_errors():
 def test_stdin_diff(tmp_path):
     result = runner.invoke(app, ["analyze", "--diff", "-"], input=FIXTURE.read_text())
     assert result.exit_code == 0
+
+
+def test_analyze_html_output():
+    result = runner.invoke(app, ["analyze", "--diff", str(FIXTURE), "--format", "html"])
+    assert result.exit_code == 0
+    assert "<!doctype html>" in result.stdout
+
+
+def test_analyze_records_metrics_then_metrics_command(tmp_path):
+    db = tmp_path / "metrics.db"
+    rec = runner.invoke(
+        app,
+        [
+            "analyze",
+            "--diff",
+            str(FIXTURE),
+            "--format",
+            "json",
+            "--metrics-db",
+            str(db),
+            "--repo-name",
+            "octo/demo",
+            "--pr",
+            "7",
+        ],
+    )
+    assert rec.exit_code == 0
+    assert db.is_file()
+
+    out = runner.invoke(app, ["metrics", "--db", str(db)])
+    assert out.exit_code == 0
+    assert "octo/demo" in out.stdout
+    assert "1 runs" in out.stdout
+
+
+def test_metrics_missing_db_errors():
+    result = runner.invoke(app, ["metrics", "--db", "nope.db"])
+    assert result.exit_code == 2

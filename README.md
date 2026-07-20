@@ -47,9 +47,14 @@ pr-sentinel analyze --base origin/main
 pr-sentinel analyze --diff changes.diff
 git diff origin/main | pr-sentinel analyze --diff -
 
-# Machine-readable output
+# Machine-readable / shareable output
 pr-sentinel analyze --format json
-pr-sentinel analyze --format markdown   # the exact GitHub-comment body
+pr-sentinel analyze --format markdown    # the exact GitHub-comment body
+pr-sentinel analyze --format html > report.html   # self-contained page
+
+# Record runs and inspect PR-quality trends over time
+pr-sentinel analyze --metrics-db metrics.db --repo-name me/proj --pr 42
+pr-sentinel metrics --db metrics.db
 
 # CI gate: exit non-zero at or above a risk level
 pr-sentinel analyze --base origin/main --fail-on high
@@ -114,9 +119,10 @@ src/pr_sentinel/
 ├── scoring.py          # weighted risk score + banding
 ├── report.py           # markdown / json / rich-terminal renderers
 ├── sources.py          # git diff + file-content readers
-├── cli.py              # `pr-sentinel analyze`
+├── cli.py              # `pr-sentinel analyze` + `metrics`
 ├── analysis/           # engine + one module per analyzer
-└── server/             # M2: webhook receiver, GitHub client (stubs)
+├── metrics/            # SQLite store for historical PR-quality metrics
+└── server/             # M2: webhook receiver, GitHub client, event handler
 ```
 
 ## Roadmap
@@ -124,7 +130,9 @@ src/pr_sentinel/
 - **M1 ✅** — analysis engine + CLI + tests
 - **M2 ✅** — GitHub App: FastAPI webhook receiver, HMAC signature verification,
   installation-token auth, PR diff/file fetch, sticky-comment upsert
-- **M3** — screenshots, richer per-repo config, historical PR-quality metrics
+- **M3 ✅** — richer per-repo config (per-path overrides, inline suppression,
+  `min_severity`, custom secret patterns), historical metrics store + `metrics`
+  command, and an HTML report (`--format html`)
 - **M4** — hosted reference instance + one-click deploy
 - **M5** — private-repo org rollout, org-wide default config
 
