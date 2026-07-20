@@ -7,7 +7,10 @@
       "Bash(.venv/bin/mypy)",
       "Bash(.venv/bin/mypy -q)",
       "Bash(.venv/bin/pr-sentinel analyze *)",
-      "Bash(echo \"exit code: $?\")"
+      "Bash(echo \"exit code: $?\")",
+      "Bash(.venv/bin/pip install *)",
+      "Bash(.venv/bin/pytest -q -W error::DeprecationWarning)",
+      "Bash(.venv/bin/python -c \"from pr_sentinel.server.main import app; print\\('FastAPI app OK, routes:', sorted\\(r.path for r in app.routes if hasattr\\(r,'path'\\)\\)\\)\")"
     ]
   }
 }

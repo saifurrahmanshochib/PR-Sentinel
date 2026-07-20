@@ -9,8 +9,9 @@ reviewers focus on what matters.
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> **Status:** M1 (analysis engine + CLI) is complete and usable today. The
-> GitHub App / webhook layer (M2) is scaffolded under `pr_sentinel.server`.
+> **Status:** M1 (analysis engine + CLI) and M2 (GitHub App / webhook server)
+> are complete. Run the CLI locally, or deploy the webhook server to post
+> automated risk comments on real PRs.
 
 ---
 
@@ -53,6 +54,18 @@ pr-sentinel analyze --format markdown   # the exact GitHub-comment body
 # CI gate: exit non-zero at or above a risk level
 pr-sentinel analyze --base origin/main --fail-on high
 ```
+
+### As a GitHub App (webhook server)
+
+```bash
+pip install -e ".[server]"
+# Configure GITHUB_APP_ID / GITHUB_WEBHOOK_SECRET / GITHUB_PRIVATE_KEY(_PATH)
+uvicorn pr_sentinel.server.main:app --port 8000        # or: docker compose up --build
+```
+
+The server verifies each webhook's HMAC signature, fetches the PR diff and
+changed-file contents, runs the same M1 engine, and upserts a single sticky
+comment. See [docs/self-hosting.md](docs/self-hosting.md).
 
 ### As a CI check
 
@@ -109,11 +122,11 @@ src/pr_sentinel/
 ## Roadmap
 
 - **M1 ✅** — analysis engine + CLI + tests
-- **M2** — GitHub App: webhook receiver (FastAPI), signature verification, PR
-  comment upsert
-- **M3** — richer config, sticky-comment updates, screenshots
-- **M4** — Docker deploy, hosted instance, self-hosting docs
-- **M5** — private-repo rollout, org-wide config, historical metrics
+- **M2 ✅** — GitHub App: FastAPI webhook receiver, HMAC signature verification,
+  installation-token auth, PR diff/file fetch, sticky-comment upsert
+- **M3** — screenshots, richer per-repo config, historical PR-quality metrics
+- **M4** — hosted reference instance + one-click deploy
+- **M5** — private-repo org rollout, org-wide default config
 
 ## Development
 

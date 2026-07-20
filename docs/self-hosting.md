@@ -1,8 +1,7 @@
 # Self-hosting the GitHub App (M2)
 
-> This documents the **planned** M2 deployment. The webhook server under
-> `pr_sentinel.server` is currently scaffolded (stubs). The M1 CLI needs none
-> of this.
+> The webhook server under `pr_sentinel.server` is implemented. Install the
+> `server` extra to run it. (The M1 CLI needs none of this.)
 
 ## Why self-host
 
@@ -29,6 +28,8 @@ The server reads these environment variables:
 | `GITHUB_APP_ID` | Numeric app ID |
 | `GITHUB_WEBHOOK_SECRET` | Secret used to verify `X-Hub-Signature-256` |
 | `GITHUB_PRIVATE_KEY_PATH` | Path to the app private key `.pem` |
+| `GITHUB_PRIVATE_KEY` | The private key inline (alternative to the path) |
+| `GITHUB_API_URL` | Override for GitHub Enterprise Server (optional) |
 
 ## Run
 

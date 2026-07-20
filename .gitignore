@@ -24,3 +24,7 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# Others
+.claude/
+.github/

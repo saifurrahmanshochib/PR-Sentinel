@@ -1,31 +1,42 @@
-"""FastAPI webhook receiver (M2 — stub).
+"""FastAPI webhook receiver — the GitHub App entrypoint.
 
-This module is imported only when the ``server`` extra is installed. It is the
-Docker entrypoint (``uvicorn pr_sentinel.server.main:app``). The M2
-implementation will:
+Flow per request:
+    1. read the raw body and verify the ``X-Hub-Signature-256`` HMAC;
+    2. dispatch on ``X-GitHub-Event`` (``ping`` -> pong, ``pull_request`` ->
+       analyze);
+    3. ACK immediately and run the (potentially slow) analysis in a background
+       task so we stay within GitHub's delivery timeout.
 
-    1. read the raw body and verify the signature (server.webhook.verify_signature);
-    2. dispatch on the ``X-GitHub-Event`` header (act on ``pull_request``
-       opened/synchronize/reopened);
-    3. ACK within GitHub's timeout, then analyze in the background;
-    4. run the M1 engine (analysis.engine.run_analysis) and upsert the comment
-       (server.github.GitHubClient.upsert_report_comment).
-
-The import guard keeps a helpful message if the extra is missing.
+Run with: ``uvicorn pr_sentinel.server.main:app``.
 """
 
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from typing import Annotated, Any
+
 try:
-    from fastapi import FastAPI
+    from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 except ModuleNotFoundError as exc:  # pragma: no cover - guidance only
     raise SystemExit(
         "The webhook server requires the 'server' extra. Install with:\n"
         '    pip install "pr-sentinel[server]"'
     ) from exc
 
+from pr_sentinel.server.config import ServerSettings
+from pr_sentinel.server.handlers import handle_pull_request
+from pr_sentinel.server.webhook import verify_signature
+
+
+@lru_cache
+def get_settings() -> ServerSettings:
+    return ServerSettings()
+
 
 app = FastAPI(title="PR Sentinel", version="0.1.0")
+
+SettingsDep = Annotated[ServerSettings, Depends(get_settings)]
 
 
 @app.get("/healthz")
@@ -34,5 +45,27 @@ async def healthz() -> dict[str, str]:
 
 
 @app.post("/webhook")
-async def webhook() -> dict[str, str]:  # pragma: no cover - M2
-    raise NotImplementedError("M2: verify signature, dispatch pull_request events, analyze")
+async def webhook(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    settings: SettingsDep,
+    x_github_event: Annotated[str | None, Header()] = None,
+    x_hub_signature_256: Annotated[str | None, Header()] = None,
+) -> dict[str, str]:
+    body = await request.body()
+
+    if not settings.webhook_secret or not verify_signature(
+        body, x_hub_signature_256, settings.webhook_secret
+    ):
+        raise HTTPException(status_code=401, detail="invalid signature")
+
+    payload: dict[str, Any] = json.loads(body)
+
+    if x_github_event == "ping":
+        return {"status": "pong"}
+
+    if x_github_event == "pull_request":
+        background_tasks.add_task(handle_pull_request, payload, settings)
+        return {"status": "accepted"}
+
+    return {"status": "ignored"}
