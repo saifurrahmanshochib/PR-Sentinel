@@ -72,6 +72,18 @@ The server verifies each webhook's HMAC signature, fetches the PR diff and
 changed-file contents, runs the same M1 engine, and upserts a single sticky
 comment. See [docs/self-hosting.md](docs/self-hosting.md).
 
+### Deploy
+
+The server is a stateless container listening on `$PORT` with a `/healthz`
+check. One-click-ish paths:
+
+- **Render** — New → Blueprint → this repo (reads [`render.yaml`](render.yaml))
+- **Fly.io** — `fly launch --no-deploy && fly secrets set … && fly deploy` ([`fly.toml`](fly.toml))
+- **Any Docker host** — `docker build -t pr-sentinel . && docker run -p 8000:8000 --env-file .env pr-sentinel`
+
+Full guide: [docs/deployment.md](docs/deployment.md). To test on a live PR from
+your laptop via a tunnel (no deploy): [docs/testing-live.md](docs/testing-live.md).
+
 ### As a CI check
 
 ```yaml
@@ -133,7 +145,8 @@ src/pr_sentinel/
 - **M3 ✅** — richer per-repo config (per-path overrides, inline suppression,
   `min_severity`, custom secret patterns), historical metrics store + `metrics`
   command, and an HTML report (`--format html`)
-- **M4** — hosted reference instance + one-click deploy
+- **M4 ✅** — deployable container (non-root, `$PORT`, healthcheck) + Render /
+  Fly / Docker configs, Makefile workflows, CI image build, deploy + live-test docs
 - **M5** — private-repo org rollout, org-wide default config
 
 ## Development

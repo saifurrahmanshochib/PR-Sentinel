@@ -36,3 +36,21 @@ jobs:
 
       - name: Test
         run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t pr-sentinel:ci .
+
+      - name: Smoke-test the container
+        run: |
+          docker run -d -e PORT=8000 -p 8000:8000 --name prs pr-sentinel:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/healthz && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8000/healthz | grep -q ok
+          docker rm -f prs

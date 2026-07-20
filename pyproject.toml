@@ -49,6 +49,7 @@ dev = [
 
 [project.scripts]
 pr-sentinel = "pr_sentinel.cli:app"
+pr-sentinel-server = "pr_sentinel.server.run:main"
 
 [project.urls]
 Homepage = "https://github.com/your-org/pr-sentinel"
