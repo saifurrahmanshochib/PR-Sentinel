@@ -1,0 +1,19 @@
+# Render Blueprint — one-click deploy.
+# Create a repo on GitHub, then: Render Dashboard -> New -> Blueprint ->
+# pick this repo. Render builds the Dockerfile and injects $PORT automatically.
+# Set the three secret env vars in the dashboard (sync: false = prompt on deploy).
+services:
+  - type: web
+    name: pr-sentinel
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      # Paste the full .pem contents (inline key avoids mounting a file).
+      - key: GITHUB_PRIVATE_KEY
+        sync: false
